@@ -15,8 +15,11 @@ jobs:
         with:
           java-version: '11'
           distribution: 'temurin'
-      - name: Install CMake 3.10.2 & NDK 21
-        run: yes | SKIP_JDK_VERSION_CHECK=true $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "cmake;3.10.2.4988404" "ndk;21.4.7075529"
+      - name: Download CMake 3.10.2
+        run: |
+          mkdir -p $ANDROID_HOME/cmake/3.10.2.4988404
+          wget -q https://google.com -O cmake.zip
+          unzip -q cmake.zip -d $ANDROID_HOME/cmake/3.10.2.4988404
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
       - name: Build Debug APK
