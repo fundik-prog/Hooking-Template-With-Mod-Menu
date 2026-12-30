@@ -1,4 +1,4 @@
-name: Build Fundik Mod
+name: Build Menu DEX
 
 on:
   push:
@@ -10,18 +10,25 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build .so directly with CMake & NDK
+      - name: Set up JDK 11
+        uses: actions/setup-java@v4
+        with:
+          java-version: '11'
+          distribution: 'temurin'
+      - name: Fix Overlay Type & Library Name
         run: |
-          NDK_DIR=$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n 1)
-          mkdir -p build_arm64 && cd build_arm64
-          cmake ../app/src/main/cpp \
-            -DCMAKE_TOOLCHAIN_FILE=$NDK_DIR/build/cmake/android.toolchain.cmake \
-            -DANDROID_ABI=arm64-v8a \
-            -DANDROID_PLATFORM=android-21 \
-            -DCMAKE_BUILD_TYPE=Release
-          cmake --build .
-      - name: Upload Mod .so File
+          sed -i 's/TYPE_PHONE/TYPE_APPLICATION_OVERLAY/g' app/src/main/java/com/dark/force/*.java
+          sed -i 's/System.loadLibrary(".*")/System.loadLibrary("wolve")/g' app/src/main/java/com/dark/force/*.java
+      - name: Compile Menu Java to DEX
+        run: |
+          mkdir -p out_classes out_dex
+          ANDROID_JAR=$(ls -d $ANDROID_HOME/platforms/android-* | sort -V | tail -n 1)/android.jar
+          D8_TOOL=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)/d8
+          javac -cp $ANDROID_JAR -d out_classes app/src/main/java/com/dark/force/*.java
+          $D8_TOOL --output out_dex $(find out_classes -name "*.class")
+          mv out_dex/classes.dex out_dex/classes2.dex
+      - name: Upload Menu DEX
         uses: actions/upload-artifact@v4
         with:
-          name: FundikMod-SO
-          path: build_arm64/*.so
+          name: FundikMod-DEX
+          path: out_dex/classes2.dex
