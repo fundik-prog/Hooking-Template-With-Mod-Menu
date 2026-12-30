@@ -112,11 +112,11 @@ Java_com_dark_force_NativeLibrary_changeToggle(JNIEnv *env, jclass clazz, jint f
         case 0:
             b0 = !b0;
             if (b0) { hexPatches.GodMode1->Apply(); hexPatches.GodMode2->Apply(); hexPatches.GodMode3->Apply(); }
-            else { hexPatches.GodMode1->Restore(); hexPatches.GodMode2->Restore(); hexPatches.GodMode3->Restore(); }
+            else { hexPatches.GodMode1->Reset(); hexPatches.GodMode2->Reset(); hexPatches.GodMode3->Reset(); }
             break;
         case 1:
             b1 = !b1;
-            if (b1) hexPatches.NoCreak->Apply(); else hexPatches.NoCreak->Restore();
+            if (b1) hexPatches.NoCreak->Apply(); else hexPatches.NoCreak->Reset();
             break;
         case 2:
             unlockAllSkins = true;
@@ -129,7 +129,7 @@ Java_com_dark_force_NativeLibrary_changeToggle(JNIEnv *env, jclass clazz, jint f
             break;
         case 5:
             b5 = !b5;
-            if (b5) hexPatches.NoShadows->Apply(); else hexPatches.NoShadows->Restore();
+            if (b5) hexPatches.NoShadows->Apply(); else hexPatches.NoShadows->Reset();
             break;
         case 6:
             if (RestartGameFunc != nullptr) RestartGameFunc(nullptr);
