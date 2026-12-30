@@ -1,5 +1,4 @@
 #include <jni.h>
-#include <android/log.h>
 #include <unistd.h>
 #include <pthread.h>
 #include <cstdio>
@@ -7,14 +6,26 @@
 #include <cstdint>
 #include <cstring>
 
-#ifndef LOGE
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "FundikMod", __VA_ARGS__)
-#endif
-
-#include "Includes/Utils.h"
 #include "Patching/Patch.h"
 
 #define targetLibName "libil2cpp.so"
+
+uintptr_t findLibrary(const char *library) {
+    char filename[0xFF] = {0}, buffer[1024] = {0};
+    FILE *fp = NULL;
+    uintptr_t address = 0;
+    sprintf(filename, "/proc/self/maps");
+    fp = fopen(filename, "rt");
+    if (fp == NULL) return 0;
+    while (fgets(buffer, sizeof(buffer), fp)) {
+        if (strstr(buffer, library)) {
+            address = (uintptr_t) strtoul(buffer, NULL, 16);
+            break;
+        }
+    }
+    fclose(fp);
+    return address;
+}
 
 struct My_Patches {
     Patch *GodMode1, *GodMode2, *GodMode3;
@@ -23,13 +34,17 @@ struct My_Patches {
 } hexPatches;
 
 void *hack_thread(void *) {
-    do { sleep(1); } while (!utils::is_library_loaded(targetLibName));
+    uintptr_t base = 0;
+    do {
+        sleep(1);
+        base = findLibrary(targetLibName);
+    } while (base == 0);
 
-    hexPatches.GodMode1 = Patch::Setup((void *) utils::get_absolute_address(0x989A98, targetLibName), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.GodMode2 = Patch::Setup((void *) utils::get_absolute_address(0x989AF4, targetLibName), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.GodMode3 = Patch::Setup((void *) utils::get_absolute_address(0x989BD4, targetLibName), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.NoCreak = Patch::Setup((void *) utils::get_absolute_address(0x9A161C, targetLibName), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.NoShadows = Patch::Setup((void *) utils::get_absolute_address(0xF7AA8C, targetLibName), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.GodMode1 = Patch::Setup((void *) (base + 0x989A98), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.GodMode2 = Patch::Setup((void *) (base + 0x989AF4), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.GodMode3 = Patch::Setup((void *) (base + 0x989BD4), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.NoCreak = Patch::Setup((void *) (base + 0x9A161C), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.NoShadows = Patch::Setup((void *) (base + 0xF7AA8C), (char *) "\xC0\x03\x5F\xD6", 4);
 
     return NULL;
 }
