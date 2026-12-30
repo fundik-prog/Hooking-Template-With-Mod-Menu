@@ -14,6 +14,7 @@ import android.widget.Button;
 import android.widget.CompoundButton;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -35,7 +36,7 @@ public class MenuView {
                     final TextView fmBtn = new TextView(act);
                     fmBtn.setText("FM");
                     fmBtn.setTextColor(Color.WHITE);
-                    fmBtn.setTextSize(16f);
+                    fmBtn.setTextSize(15f);
                     fmBtn.setTypeface(Typeface.DEFAULT_BOLD);
                     fmBtn.setGravity(Gravity.CENTER);
 
@@ -45,83 +46,76 @@ public class MenuView {
                     circle.setStroke(4, Color.WHITE);
                     fmBtn.setBackground(circle);
 
-                    int size = (int) (54 * act.getResources().getDisplayMetrics().density);
+                    float dp = act.getResources().getDisplayMetrics().density;
+                    int size = (int) (50 * dp);
                     final FrameLayout.LayoutParams btnParams = new FrameLayout.LayoutParams(size, size);
-                    btnParams.leftMargin = 35;
-                    btnParams.topMargin = 35;
+                    btnParams.leftMargin = (int) (18 * dp);
+                    btnParams.topMargin = (int) (18 * dp);
                     fmBtn.setLayoutParams(btnParams);
 
                     final LinearLayout panel = new LinearLayout(act);
                     panel.setOrientation(LinearLayout.VERTICAL);
-                    panel.setPadding(32, 24, 32, 24);
+                    panel.setPadding((int)(16*dp), (int)(12*dp), (int)(16*dp), (int)(14*dp));
                     panel.setVisibility(View.GONE);
 
                     GradientDrawable panelBg = new GradientDrawable();
-                    panelBg.setCornerRadius(28f);
-                    panelBg.setColor(Color.parseColor("#E616161E"));
-                    panelBg.setStroke(3, Color.parseColor("#E53935"));
+                    panelBg.setCornerRadius(20 * dp);
+                    panelBg.setColor(Color.parseColor("#F014141C"));
+                    panelBg.setStroke((int)(2*dp), Color.parseColor("#E53935"));
                     panel.setBackground(panelBg);
 
-                    int panelW = (int) (290 * act.getResources().getDisplayMetrics().density);
-                    FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(panelW, ViewGroup.LayoutParams.WRAP_CONTENT);
+                    int panelW = (int) (330 * dp);
+                    int panelH = (int) (260 * dp);
+                    FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(panelW, panelH);
                     panelParams.gravity = Gravity.CENTER;
                     panel.setLayoutParams(panelParams);
 
+                    LinearLayout header = new LinearLayout(act);
+                    header.setOrientation(LinearLayout.HORIZONTAL);
+                    header.setGravity(Gravity.CENTER_VERTICAL);
+                    header.setPadding(0, 0, 0, (int)(10*dp));
+
                     TextView title = new TextView(act);
-                    title.setText("FUNDIK MOD | Granny Legacy");
+                    title.setText("FUNDIK MOD | v1.3.3");
                     title.setTextColor(Color.parseColor("#FF5252"));
-                    title.setTextSize(16f);
+                    title.setTextSize(15f);
                     title.setTypeface(Typeface.DEFAULT_BOLD);
-                    title.setGravity(Gravity.CENTER);
-                    title.setPadding(0, 0, 0, 18);
-                    panel.addView(title);
+                    LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    title.setLayoutParams(titleLp);
+                    header.addView(title);
 
-                    Button unlockBtn = new Button(act);
-                    unlockBtn.setText("99999 монет + Все скины + Ачивки");
-                    unlockBtn.setTextColor(Color.WHITE);
-                    unlockBtn.setAllCaps(false);
-                    GradientDrawable btnBg = new GradientDrawable();
-                    btnBg.setCornerRadius(16f);
-                    btnBg.setColor(Color.parseColor("#2E7D32"));
-                    unlockBtn.setBackground(btnBg);
-                    unlockBtn.setOnClickListener(new View.OnClickListener() {
-                        @Override
-                        public void onClick(View v) {
-                            String pkg = act.getPackageName() + ".v2.playerprefs";
-                            SharedPreferences prefs = act.getSharedPreferences(pkg, Context.MODE_PRIVATE);
-                            SharedPreferences.Editor ed = prefs.edit();
-                            ed.putInt("Coins", 99999);
-                            ed.putInt("coins", 99999);
-                            ed.putInt("Money", 99999);
-                            for (int i = 0; i < 60; i++) {
-                                ed.putInt("Skin" + i, 1);
-                                ed.putInt("skin" + i, 1);
-                                ed.putInt("SkinUnlocked" + i, 1);
-                                ed.putInt("Trophy" + i, 1);
-                                ed.putInt("Achievement" + i, 1);
-                            }
-                            ed.apply();
-                            Toast.makeText(act, "Готово! Перезайди в Shop или игру", Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                    panel.addView(unlockBtn);
-
-                    addToggle(act, panel, "Бессмертие (God Mode)", 0);
-                    addToggle(act, panel, "Без скрипа полов (No Creak)", 1);
-                    addToggle(act, panel, "Boost FPS (Без теней)", 2);
-
-                    Button closeBtn = new Button(act);
-                    closeBtn.setText("Свернуть меню");
-                    closeBtn.setTextColor(Color.LTGRAY);
-                    closeBtn.setBackgroundColor(Color.TRANSPARENT);
-                    closeBtn.setOnClickListener(new View.OnClickListener() {
+                    TextView closeX = new TextView(act);
+                    closeX.setText("✕");
+                    closeX.setTextColor(Color.WHITE);
+                    closeX.setTextSize(15f);
+                    closeX.setTypeface(Typeface.DEFAULT_BOLD);
+                    closeX.setGravity(Gravity.CENTER);
+                    GradientDrawable closeBg = new GradientDrawable();
+                    closeBg.setShape(GradientDrawable.OVAL);
+                    closeBg.setColor(Color.parseColor("#E53935"));
+                    closeX.setBackground(closeBg);
+                    int closeSize = (int) (30 * dp);
+                    closeX.setLayoutParams(new LinearLayout.LayoutParams(closeSize, closeSize));
+                    closeX.setOnClickListener(new View.OnClickListener() {
                         @Override
                         public void onClick(View v) {
                             panel.setVisibility(View.GONE);
                             fmBtn.setVisibility(View.VISIBLE);
                         }
                     });
-                    panel.addView(closeBtn);
+                    header.addView(closeX);
+                    panel.addView(header);
+
+                    ScrollView scroll = new ScrollView(act);
+                    scroll.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                    LinearLayout list = new LinearLayout(act);
+                    list.setOrientation(LinearLayout.VERTICAL);
+                    scroll.addView(list);
+                    panel.addView(scroll);
+
+                    addToggle(act, list, "Бессмертие (God Mode)", 0, dp);
+                    addToggle(act, list, "Без скрипа полов (No Creak)", 1, dp);
+                    addToggle(act, list, "Boost FPS (Без теней)", 2, dp);
 
                     fmBtn.setOnTouchListener(new View.OnTouchListener() {
                         float dX, dY, startX, startY;
@@ -157,12 +151,13 @@ public class MenuView {
         });
     }
 
-    private static void addToggle(Context ctx, LinearLayout parent, String label, final int id) {
+    private static void addToggle(Context ctx, LinearLayout parent, String label, final int id, float dp) {
         Switch sw = new Switch(ctx);
         sw.setText(label);
         sw.setTextColor(Color.WHITE);
         sw.setTextSize(14f);
-        sw.setPadding(0, 18, 0, 18);
+        sw.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        sw.setPadding((int)(4*dp), (int)(10*dp), (int)(4*dp), (int)(10*dp));
         sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
