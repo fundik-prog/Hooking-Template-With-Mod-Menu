@@ -66,21 +66,21 @@ void CapsuleUpdate(void *instance) {
 void *hack_thread(void *) {
     do {
         sleep(1);
-    } while (!isLibraryLoaded(targetLibName));
+    } while (!utils::is_library_loaded(targetLibName));
 
-    hexPatches.GodMode1 = Patch::Setup((void *) getAbsoluteAddress(targetLibName, 0x989A98), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.GodMode2 = Patch::Setup((void *) getAbsoluteAddress(targetLibName, 0x989AF4), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.GodMode3 = Patch::Setup((void *) getAbsoluteAddress(targetLibName, 0x989BD4), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.NoCreak = Patch::Setup((void *) getAbsoluteAddress(targetLibName, 0x9A161C), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.NoShadows = Patch::Setup((void *) getAbsoluteAddress(targetLibName, 0xF7AA8C), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.GodMode1 = Patch::Setup((void *) utils::get_absolute_address(0x989A98, targetLibName), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.GodMode2 = Patch::Setup((void *) utils::get_absolute_address(0x989AF4, targetLibName), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.GodMode3 = Patch::Setup((void *) utils::get_absolute_address(0x989BD4, targetLibName), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.NoCreak = Patch::Setup((void *) utils::get_absolute_address(0x9A161C, targetLibName), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.NoShadows = Patch::Setup((void *) utils::get_absolute_address(0xF7AA8C, targetLibName), (char *) "\xC0\x03\x5F\xD6", 4);
 
-    RestartGameFunc = (void (*)(void *)) getAbsoluteAddress(targetLibName, 0x97C8DC);
-    UnlockTrophyFunc = (void (*)(void *, int)) getAbsoluteAddress(targetLibName, 0x973658);
-    UnlockCertainSkinFunc = (void (*)(void *, int)) getAbsoluteAddress(targetLibName, 0x94B51C);
-    EscapeCoinsEarnFunc = (void (*)(void *)) getAbsoluteAddress(targetLibName, 0x942F04);
+    RestartGameFunc = (void (*)(void *)) utils::get_absolute_address(0x97C8DC, targetLibName);
+    UnlockTrophyFunc = (void (*)(void *, int)) utils::get_absolute_address(0x973658, targetLibName);
+    UnlockCertainSkinFunc = (void (*)(void *, int)) utils::get_absolute_address(0x94B51C, targetLibName);
+    EscapeCoinsEarnFunc = (void (*)(void *)) utils::get_absolute_address(0x942F04, targetLibName);
 
-    DobbyHook((void *) getAbsoluteAddress(targetLibName, 0x973668), (void *) MainMenuUpdate, (void **) &old_MainMenuUpdate);
-    DobbyHook((void *) getAbsoluteAddress(targetLibName, 0x94B2A4), (void *) CapsuleUpdate, (void **) &old_CapsuleUpdate);
+    DobbyHook((void *) utils::get_absolute_address(0x973668, targetLibName), (void *) MainMenuUpdate, (void **) &old_MainMenuUpdate);
+    DobbyHook((void *) utils::get_absolute_address(0x94B2A4, targetLibName), (void *) CapsuleUpdate, (void **) &old_CapsuleUpdate);
 
     return NULL;
 }
