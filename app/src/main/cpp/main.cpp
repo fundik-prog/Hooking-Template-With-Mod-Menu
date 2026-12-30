@@ -27,24 +27,34 @@ uintptr_t findLibrary(const char *library) {
     return address;
 }
 
+uintptr_t il2cppBase = 0;
+void (*RestartP_Func)(void *instance) = nullptr;
+void (*EscapeCoins_Func)(void *instance) = nullptr;
+
 struct My_Patches {
-    Patch *GodMode1, *GodMode2, *GodMode3;
+    Patch *God1, *God2, *God3, *God4, *God5;
     Patch *NoCreak;
     Patch *NoShadows;
 } hexPatches;
 
 void *hack_thread(void *) {
-    uintptr_t base = 0;
     do {
         sleep(1);
-        base = findLibrary(targetLibName);
-    } while (base == 0);
+        il2cppBase = findLibrary(targetLibName);
+    } while (il2cppBase == 0);
 
-    hexPatches.GodMode1 = Patch::Setup((void *) (base + 0x989A98), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.GodMode2 = Patch::Setup((void *) (base + 0x989AF4), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.GodMode3 = Patch::Setup((void *) (base + 0x989BD4), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.NoCreak = Patch::Setup((void *) (base + 0x9A161C), (char *) "\xC0\x03\x5F\xD6", 4);
-    hexPatches.NoShadows = Patch::Setup((void *) (base + 0xF7AA8C), (char *) "\xC0\x03\x5F\xD6", 4);
+    // Точные RVA адреса из dump.cs (Granny: Legacy 1.3.3)
+    hexPatches.God1 = Patch::Setup((void *) (il2cppBase + 0x98DA98), (char *) "\xC0\x03\x5F\xD6", 4); // GrannyCaughtYou
+    hexPatches.God2 = Patch::Setup((void *) (il2cppBase + 0x98DAF4), (char *) "\xC0\x03\x5F\xD6", 4); // GrannyCaughtYouBed
+    hexPatches.God3 = Patch::Setup((void *) (il2cppBase + 0x98DBD4), (char *) "\xC0\x03\x5F\xD6", 4); // GrandpaCaughtYou
+    hexPatches.God4 = Patch::Setup((void *) (il2cppBase + 0x98DC2C), (char *) "\xC0\x03\x5F\xD6", 4); // GrandpaCaughtYouBed
+    hexPatches.God5 = Patch::Setup((void *) (il2cppBase + 0x93249C), (char *) "\xC0\x03\x5F\xD6", 4); // MomCaughtPlayer
+
+    hexPatches.NoCreak = Patch::Setup((void *) (il2cppBase + 0x9A561C), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.NoShadows = Patch::Setup((void *) (il2cppBase + 0xF7EA8C), (char *) "\xC0\x03\x5F\xD6", 4);
+
+    RestartP_Func = (void (*)(void *)) (il2cppBase + 0x9848DC);
+    EscapeCoins_Func = (void (*)(void *)) (il2cppBase + 0x946F04);
 
     return NULL;
 }
@@ -53,25 +63,38 @@ extern "C" {
 JNIEXPORT void JNICALL
 Java_com_fundik_MenuView_toggleFeature(JNIEnv *env, jclass clazz, jint id, jboolean enable) {
     switch (id) {
-        case 0:
+        case 0: // Бессмертие (God Mode)
             if (enable) {
-                if (hexPatches.GodMode1) hexPatches.GodMode1->Apply();
-                if (hexPatches.GodMode2) hexPatches.GodMode2->Apply();
-                if (hexPatches.GodMode3) hexPatches.GodMode3->Apply();
+                if (hexPatches.God1) hexPatches.God1->Apply();
+                if (hexPatches.God2) hexPatches.God2->Apply();
+                if (hexPatches.God3) hexPatches.God3->Apply();
+                if (hexPatches.God4) hexPatches.God4->Apply();
+                if (hexPatches.God5) hexPatches.God5->Apply();
             } else {
-                if (hexPatches.GodMode1) hexPatches.GodMode1->Reset();
-                if (hexPatches.GodMode2) hexPatches.GodMode2->Reset();
-                if (hexPatches.GodMode3) hexPatches.GodMode3->Reset();
+                if (hexPatches.God1) hexPatches.God1->Reset();
+                if (hexPatches.God2) hexPatches.God2->Reset();
+                if (hexPatches.God3) hexPatches.God3->Reset();
+                if (hexPatches.God4) hexPatches.God4->Reset();
+                if (hexPatches.God5) hexPatches.God5->Reset();
             }
             break;
-        case 1:
+        case 1: // Без скрипа полов
             if (enable) { if (hexPatches.NoCreak) hexPatches.NoCreak->Apply(); }
             else { if (hexPatches.NoCreak) hexPatches.NoCreak->Reset(); }
             break;
-        case 2:
+        case 2: // Boost FPS
             if (enable) { if (hexPatches.NoShadows) hexPatches.NoShadows->Apply(); }
             else { if (hexPatches.NoShadows) hexPatches.NoShadows->Reset(); }
             break;
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_fundik_MenuView_actionButton(JNIEnv *env, jclass clazz, jint actionId) {
+    if (actionId == 1 && RestartP_Func != nullptr) {
+        RestartP_Func(nullptr);
+    } else if (actionId == 2 && EscapeCoins_Func != nullptr) {
+        EscapeCoins_Func(nullptr);
     }
 }
 }
