@@ -25,6 +25,7 @@ public class MenuView {
     }
 
     public static native void toggleFeature(int id, boolean enable);
+    public static native void actionButton(int actionId);
 
     public static void attach(final Activity act) {
         act.runOnUiThread(new Runnable() {
@@ -60,12 +61,12 @@ public class MenuView {
 
                     GradientDrawable panelBg = new GradientDrawable();
                     panelBg.setCornerRadius(20 * dp);
-                    panelBg.setColor(Color.parseColor("#F014141C"));
+                    panelBg.setColor(Color.parseColor("#F214141C"));
                     panelBg.setStroke((int)(2*dp), Color.parseColor("#E53935"));
                     panel.setBackground(panelBg);
 
-                    int panelW = (int) (330 * dp);
-                    int panelH = (int) (260 * dp);
+                    int panelW = (int) (350 * dp);
+                    int panelH = (int) (275 * dp);
                     FrameLayout.LayoutParams panelParams = new FrameLayout.LayoutParams(panelW, panelH);
                     panelParams.gravity = Gravity.CENTER;
                     panel.setLayoutParams(panelParams);
@@ -80,8 +81,7 @@ public class MenuView {
                     title.setTextColor(Color.parseColor("#FF5252"));
                     title.setTextSize(15f);
                     title.setTypeface(Typeface.DEFAULT_BOLD);
-                    LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    title.setLayoutParams(titleLp);
+                    title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
                     header.addView(title);
 
                     TextView closeX = new TextView(act);
@@ -114,8 +114,11 @@ public class MenuView {
                     panel.addView(scroll);
 
                     addToggle(act, list, "Бессмертие (God Mode)", 0, dp);
-                    addToggle(act, list, "Без скрипа полов (No Creak)", 1, dp);
+                    addToggle(act, list, "Без скрипа полов", 1, dp);
                     addToggle(act, list, "Boost FPS (Без теней)", 2, dp);
+
+                    addActionBtn(act, list, "+ Монеты (Нажми 5-10 раз)", "#2E7D32", 2, dp);
+                    addActionBtn(act, list, "Мгновенный Рестарт", "#1565C0", 1, dp);
 
                     fmBtn.setOnTouchListener(new View.OnTouchListener() {
                         float dX, dY, startX, startY;
@@ -152,18 +155,51 @@ public class MenuView {
     }
 
     private static void addToggle(Context ctx, LinearLayout parent, String label, final int id, float dp) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding((int)(4*dp), (int)(8*dp), (int)(4*dp), (int)(8*dp));
+
+        TextView tv = new TextView(ctx);
+        tv.setText(label);
+        tv.setTextColor(Color.WHITE);
+        tv.setTextSize(14f);
+        tv.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        row.addView(tv);
+
         Switch sw = new Switch(ctx);
-        sw.setText(label);
-        sw.setTextColor(Color.WHITE);
-        sw.setTextSize(14f);
-        sw.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        sw.setPadding((int)(4*dp), (int)(10*dp), (int)(4*dp), (int)(10*dp));
         sw.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
             @Override
             public void onCheckedChanged(CompoundButton buttonView, boolean isChecked) {
                 try { toggleFeature(id, isChecked); } catch (Throwable ignored) {}
             }
         });
-        parent.addView(sw);
+        row.addView(sw);
+        parent.addView(row);
+    }
+
+    private static void addActionBtn(final Context ctx, LinearLayout parent, String label, String colorHex, final int actionId, float dp) {
+        Button btn = new Button(ctx);
+        btn.setText(label);
+        btn.setTextColor(Color.WHITE);
+        btn.setTextSize(13f);
+        btn.setAllCaps(false);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(12 * dp);
+        bg.setColor(Color.parseColor(colorHex));
+        btn.setBackground(bg);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (int)(38*dp));
+        lp.topMargin = (int)(8*dp);
+        btn.setLayoutParams(lp);
+        btn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                try {
+                    actionButton(actionId);
+                    Toast.makeText(ctx, "Выполнено!", Toast.LENGTH_SHORT).show();
+                } catch (Throwable ignored) {}
+            }
+        });
+        parent.addView(btn);
     }
 }
