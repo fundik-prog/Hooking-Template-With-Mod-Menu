@@ -1,152 +1,129 @@
-#include <pthread.h>
 #include <jni.h>
-#include <memory.h>
-#include <dlfcn.h>
-#include <cstdio>
-#include <cstdlib>
-#include <dobby.h>
-
-#include "Includes/Logger.h"
-#include "Patching/Patch.h"
+#include <android/log.h>
+#include <unistd.h>
+#include <pthread.h>
 #include "Includes/Utils.h"
+#include "Patching/Patch.h"
+#include "Dobby/dobby.h"
 
-bool exampleBooleanForToggle;
-int seekbarValueExample;
-const char* spinnerExampleString;
+#define targetLibName "libil2cpp.so"
 
-struct Patches{
-    Patch *miniMap;
-}patch;
+void (*RestartGameFunc)(void *instance);
+void (*UnlockTrophyFunc)(void *instance, int t);
+void (*UnlockCertainSkinFunc)(void *instance, int id);
+void (*EscapeCoinsEarnFunc)(void *instance);
 
-bool GameManagerLateUpdateHookInitialized = false;
+bool unlockAllTrophiesAndOptions = false;
+bool unlockAllSkins = false;
+bool addCoinsTrigger = false;
 
-void(*old_GameManager_LateUpdate)(void *instance);
-void GameManager_LateUpdate(void *instance) {
-    //Check if instance is NULL to prevent crashes!  If the instance object is NULL,
-    //this is what the call to update would look like in C++:
-    //NULL.Update(); and dat doesnt make sense right?
-    //Also check if our example boolean is true so the hack will work then. if not it just returns the old method
-    if(instance != NULL) {
-        if(!GameManagerLateUpdateHookInitialized){
-            //Check if this hook initialized. If so log
-            GameManagerLateUpdateHookInitialized = true;
-            LOGI("GameManager_LateUpdate hooked");
+struct My_Patches {
+    Patch *GodMode1, *GodMode2, *GodMode3;
+    Patch *NoCreak;
+    Patch *NoShadows;
+} hexPatches;
+
+void (*old_MainMenuUpdate)(void *instance);
+void MainMenuUpdate(void *instance) {
+    if (instance != nullptr) {
+        if (unlockAllTrophiesAndOptions && UnlockTrophyFunc != nullptr) {
+            for (int i = 0; i < 20; i++) UnlockTrophyFunc(instance, i);
+            unlockAllTrophiesAndOptions = false;
         }
-        //Your code here
+        if (addCoinsTrigger && EscapeCoinsEarnFunc != nullptr) {
+            for (int i = 0; i < 20; i++) EscapeCoinsEarnFunc(instance);
+            addCoinsTrigger = false;
+        }
     }
-    old_GameManager_LateUpdate(instance);
+    old_MainMenuUpdate(instance);
 }
 
+void (*old_CapsuleUpdate)(void *instance);
+void CapsuleUpdate(void *instance) {
+    if (instance != nullptr && unlockAllSkins && UnlockCertainSkinFunc != nullptr) {
+        for (int i = 0; i < 60; i++) UnlockCertainSkinFunc(instance, i);
+        unlockAllSkins = false;
+    }
+    old_CapsuleUpdate(instance);
+}
 
-// we will run our patches in a new thread so our while loop doesn't block process main thread
-void* hack_thread(void*) {
-    LOGI("I have been loaded. Mwuahahahaha");
-    // loop until our target library is found
+void *hack_thread(void *) {
     do {
         sleep(1);
-    } while (!utils::is_library_loaded(libName));
-    LOGI("I found the il2cpp lib. Address is: %p", (void*)utils::find_library(libName));
-    LOGI("Hooking GameManager_LateUpdate");
-    DobbyHook((void*)utils::get_absolute_address(0x7000DD0), (void*)GameManager_LateUpdate, (void**)&old_GameManager_LateUpdate);
-    patch.miniMap = Patch::Setup((void*)utils::get_absolute_address(0xF09D64), (char*)"\x01\x00\xa0\xe3\x1e\xff\x2f\xe1", 8);
+    } while (!isLibraryLoaded(targetLibName));
+
+    hexPatches.GodMode1 = Patch::Setup((void *) getAbsoluteAddress(targetLibName, 0x989A98), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.GodMode2 = Patch::Setup((void *) getAbsoluteAddress(targetLibName, 0x989AF4), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.GodMode3 = Patch::Setup((void *) getAbsoluteAddress(targetLibName, 0x989BD4), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.NoCreak = Patch::Setup((void *) getAbsoluteAddress(targetLibName, 0x9A161C), (char *) "\xC0\x03\x5F\xD6", 4);
+    hexPatches.NoShadows = Patch::Setup((void *) getAbsoluteAddress(targetLibName, 0xF7AA8C), (char *) "\xC0\x03\x5F\xD6", 4);
+
+    RestartGameFunc = (void (*)(void *)) getAbsoluteAddress(targetLibName, 0x97C8DC);
+    UnlockTrophyFunc = (void (*)(void *, int)) getAbsoluteAddress(targetLibName, 0x973658);
+    UnlockCertainSkinFunc = (void (*)(void *, int)) getAbsoluteAddress(targetLibName, 0x94B51C);
+    EscapeCoinsEarnFunc = (void (*)(void *)) getAbsoluteAddress(targetLibName, 0x942F04);
+
+    DobbyHook((void *) getAbsoluteAddress(targetLibName, 0x973668), (void *) MainMenuUpdate, (void **) &old_MainMenuUpdate);
+    DobbyHook((void *) getAbsoluteAddress(targetLibName, 0x94B2A4), (void *) CapsuleUpdate, (void **) &old_CapsuleUpdate);
+
     return NULL;
 }
 
-jobjectArray getListFT(JNIEnv *env, jclass jobj){
+extern "C" {
+JNIEXPORT jobjectArray JNICALL
+Java_com_dark_force_NativeLibrary_GetListFT(JNIEnv *env, jclass clazz) {
     jobjectArray ret;
-    int i;
-    const char *features[]= {"Example Toggle", "SeekBar_Slider_0_500", "Spinner_TestSpinner_weaponsList", "Spacing_Who the fuck knows", "EditText_Test_this is an example hint"};
-    int Total_Feature = (sizeof features / sizeof features[0]); //Now you dont have to manually update the number everytime
-    ret= (jobjectArray)env->NewObjectArray(Total_Feature,
-                                           env->FindClass("java/lang/String"),
-                                           env->NewStringUTF(""));
-
-    for(i=0;i<Total_Feature;i++) {
-        env->SetObjectArrayElement(
-                ret,i,env->NewStringUTF(features[i]));
-    }
-    return(ret);
+    const char *features[] = {
+            "Category_Fundik Mod | Granny: Legacy",
+            "0_Toggle_Бессмертие (God Mode)",
+            "1_Toggle_Без скрипа полов (No Creak)",
+            "2_Toggle_Открыть все скины (в Shop)",
+            "3_Toggle_Добавить много монет (в Меню)",
+            "4_Toggle_Открыть все ачивки (в Меню)",
+            "5_Toggle_Boost FPS (Без теней)",
+            "6_Toggle_Мгновенный Рестарт"
+    };
+    int Total_Feature = (sizeof features / sizeof features[0]);
+    ret = (jobjectArray) env->NewObjectArray(Total_Feature, env->FindClass("java/lang/String"), env->NewStringUTF(""));
+    for (int i = 0; i < Total_Feature; i++) env->SetObjectArrayElement(ret, i, env->NewStringUTF(features[i]));
+    return ret;
 }
 
-
-void changeToggle(JNIEnv *env, jclass thisObj, jint number) {
-    int i = (int) number;
-    switch (i) {
+JNIEXPORT void JNICALL
+Java_com_dark_force_NativeLibrary_changeToggle(JNIEnv *env, jclass clazz, jint featNum) {
+    static bool b0 = false, b1 = false, b5 = false;
+    switch (featNum) {
         case 0:
-            exampleBooleanForToggle = !exampleBooleanForToggle;
-            if (exampleBooleanForToggle) {
-                patch.miniMap->Apply();
-            } else {
-                patch.miniMap->Reset();
-            }
+            b0 = !b0;
+            if (b0) { hexPatches.GodMode1->Apply(); hexPatches.GodMode2->Apply(); hexPatches.GodMode3->Apply(); }
+            else { hexPatches.GodMode1->Restore(); hexPatches.GodMode2->Restore(); hexPatches.GodMode3->Restore(); }
             break;
-        default:
+        case 1:
+            b1 = !b1;
+            if (b1) hexPatches.NoCreak->Apply(); else hexPatches.NoCreak->Restore();
+            break;
+        case 2:
+            unlockAllSkins = true;
+            break;
+        case 3:
+            addCoinsTrigger = true;
+            break;
+        case 4:
+            unlockAllTrophiesAndOptions = true;
+            break;
+        case 5:
+            b5 = !b5;
+            if (b5) hexPatches.NoShadows->Apply(); else hexPatches.NoShadows->Restore();
+            break;
+        case 6:
+            if (RestartGameFunc != nullptr) RestartGameFunc(nullptr);
             break;
     }
-    return;
+}
 }
 
-
-void init(JNIEnv * env, jclass obj, jobject thiz){
+__attribute__((constructor))
+void lib_main() {
     pthread_t ptid;
     pthread_create(&ptid, NULL, hack_thread, NULL);
-    utils::make_toast(env, thiz, "Mod by Octowolve/Silence - https://piin.dev");
-}
-
-void changeSeekBar(JNIEnv *env, jclass clazz, jint i, jint seekbarValue) {
-    int li = (int) i;
-    switch (li) {
-        case 2:
-            seekbarValueExample = seekbarValue;
-            break;
-        default:
-            break;
-    }
-    return;
-}
-
-void changeSpinner(JNIEnv *env, jclass clazz, jint i, jstring value) {
-    int li = (int) i;
-    switch (li) {
-        case 3:
-            spinnerExampleString = env->GetStringUTFChars(value, 0);
-            break;
-        default:
-            break;
-    }
-}
-
-void changeEditText(JNIEnv *env, jclass clazz, jint i, jstring value){
-    int li = (int) i;
-    switch (li){
-        default:
-            break;
-    }
-    return;
-}
-
-extern "C"
-JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void* reserved) {
-    JNIEnv* env;
-    if (vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        return JNI_ERR;
-    }
-
-    // Find your class. JNI_OnLoad is called from the correct class loader context for this to work.
-    jclass c = env->FindClass("com/dark/force/NativeLibrary");
-    if (c == nullptr) return JNI_ERR;
-
-    // Register your class' native methods.
-    static const JNINativeMethod methods[] = {
-            {"changeEditText", "(ILjava/lang/String;)V", reinterpret_cast<void*>(changeEditText)},
-            {"changeSeekBar", "(II)V", reinterpret_cast<void*>(changeSeekBar)},
-            {"changeSpinner", "(ILjava/lang/String;)V", reinterpret_cast<void*>(changeSpinner)},
-            {"changeToggle", "(I)V", reinterpret_cast<void*>(changeToggle)},
-            {"getListFT", "()[Ljava/lang/String;", reinterpret_cast<void*>(getListFT)},
-            {"init", "(Lcom/dark/force/MenuService;)V", reinterpret_cast<void*>(init)},
-    };
-    int rc = env->RegisterNatives(c, methods, sizeof(methods)/sizeof(JNINativeMethod));
-    if (rc != JNI_OK) return rc;
-
-    return JNI_VERSION_1_6;
 }
