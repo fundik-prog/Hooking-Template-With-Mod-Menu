@@ -10,19 +10,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Set up JDK 11
-        uses: actions/setup-java@v4
-        with:
-          java-version: '11'
-          distribution: 'temurin'
-      - name: Fix CMake version to 3.31.5
-        run: sed -i 's/3.10.2/3.31.5/g' app/build.gradle
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
-      - name: Build Debug APK
-        run: ./gradlew assembleDebug
-      - name: Upload Mod Files
+      - name: Build .so directly with CMake & NDK
+        run: |
+          NDK_DIR=$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n 1)
+          mkdir -p build_arm64 && cd build_arm64
+          cmake ../app/src/main/cpp \
+            -DCMAKE_TOOLCHAIN_FILE=$NDK_DIR/build/cmake/android.toolchain.cmake \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-21 \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build .
+      - name: Upload Mod .so File
         uses: actions/upload-artifact@v4
         with:
-          name: FundikMod-Files
-          path: app/build/outputs/apk/debug/*.apk
+          name: FundikMod-SO
+          path: build_arm64/*.so
