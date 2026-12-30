@@ -8,25 +8,29 @@
 
 #define targetLibName "libil2cpp.so"
 
-unsigned long findExecBase(const char *library) {
+unsigned long findBase(const char *library, bool execOnly) {
     char buffer[1024] = {0};
     FILE *fp = fopen("/proc/self/maps", "rt");
     if (!fp) return 0;
-    unsigned long realBase = 0;
+    unsigned long result = 0;
     while (fgets(buffer, sizeof(buffer), fp)) {
         if (strstr(buffer, library)) {
             unsigned long start = 0, end = 0, offset = 0;
             char perms[8] = {0};
             if (sscanf(buffer, "%lx-%lx %7s %lx", &start, &end, perms, &offset) == 4) {
-                if (perms[2] == 'x') {
-                    realBase = start - offset;
+                if (!execOnly && offset == 0) {
+                    result = start;
+                    break;
+                }
+                if (execOnly && perms[2] == 'x') {
+                    result = start - offset;
                     break;
                 }
             }
         }
     }
     fclose(fp);
-    return realBase;
+    return result;
 }
 
 bool writeMemory(unsigned long addr, const void *data, size_t size) {
@@ -62,7 +66,8 @@ struct SafePatch {
     void reset() { if (saved) writeMemory(addr, orig, len); }
 };
 
-unsigned long il2cppBase = 0;
+unsigned long rawBase = 0;
+unsigned long execBase = 0;
 void (*EscapeCoins_Func)(void *instance) = nullptr;
 
 SafePatch pGod1, pGod2, pGod3, pGod4, pGod5, pGod6;
@@ -72,27 +77,30 @@ SafePatch pShadows;
 void *hack_thread(void *) {
     do {
         sleep(1);
-        il2cppBase = findExecBase(targetLibName);
-    } while (il2cppBase == 0);
+        rawBase = findBase(targetLibName, false);
+        execBase = findBase(targetLibName, true);
+    } while (rawBase == 0 || execBase == 0);
 
     sleep(2);
 
     const char *retArm64 = "\xC0\x03\x5F\xD6";
 
-    pGod1.init(il2cppBase + 0x98DA98, retArm64, 4);
-    pGod2.init(il2cppBase + 0x98DAF4, retArm64, 4);
-    pGod3.init(il2cppBase + 0x98DBD4, retArm64, 4);
-    pGod4.init(il2cppBase + 0x98DC2C, retArm64, 4);
-    pGod5.init(il2cppBase + 0x93249C, retArm64, 4);
-    pGod6.init(il2cppBase + 0x96650C, retArm64, 4);
+    // Патчи на исполняемый сегмент execBase
+    pGod1.init(execBase + 0x98DA98, retArm64, 4);
+    pGod2.init(execBase + 0x98DAF4, retArm64, 4);
+    pGod3.init(execBase + 0x98DBD4, retArm64, 4);
+    pGod4.init(execBase + 0x98DC2C, retArm64, 4);
+    pGod5.init(execBase + 0x93249C, retArm64, 4);
+    pGod6.init(execBase + 0x96650C, retArm64, 4);
 
-    pCreak1.init(il2cppBase + 0x9A581C, retArm64, 4);
-    pCreak2.init(il2cppBase + 0x9A561C, retArm64, 4);
-    pCreak3.init(il2cppBase + 0x915EF0, retArm64, 4);
+    pCreak1.init(execBase + 0x9A581C, retArm64, 4);
+    pCreak2.init(execBase + 0x9A561C, retArm64, 4);
+    pCreak3.init(execBase + 0x915EF0, retArm64, 4);
 
-    pShadows.init(il2cppBase + 0xF7EA8C, retArm64, 4);
+    pShadows.init(execBase + 0xF7EA8C, retArm64, 4);
 
-    EscapeCoins_Func = (void (*)(void *)) (il2cppBase + 0x946F04);
+    // Монеты строго на rawBase (где они уже работали без вылетов!)
+    EscapeCoins_Func = (void (*)(void *)) (rawBase + 0x946F04);
 
     return NULL;
 }
