@@ -2,9 +2,25 @@
 #include <android/log.h>
 #include <unistd.h>
 #include <pthread.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstdint>
+#include <cstring>
+
+#ifndef LOGE
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "FundikMod", __VA_ARGS__)
+#endif
+
 #include "Includes/Utils.h"
 #include "Patching/Patch.h"
+
+#if __has_include("Dobby/include/dobby.h")
+#include "Dobby/include/dobby.h"
+#elif __has_include("Dobby/dobby.h")
 #include "Dobby/dobby.h"
+#else
+extern "C" int DobbyHook(void *address, void *fake_func, void **out_origin_func);
+#endif
 
 #define targetLibName "libil2cpp.so"
 
