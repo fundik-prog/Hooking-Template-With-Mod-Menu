@@ -15,12 +15,12 @@ jobs:
         with:
           java-version: '11'
           distribution: 'temurin'
-      - name: Fix CMake version
-        run: sed -i 's/3.10.2/3.22.1/g' app/build.gradle
+      - name: Fix CMake version to 3.31.5
+        run: sed -i 's/3.10.2/3.31.5/g' app/build.gradle
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
       - name: Build Debug APK
-        run: ./gradlew assembleDebug --console=plain | grep -E "error:|FAILED|What went wrong|Caused by" -A 10
+        run: ./gradlew assembleDebug
       - name: Upload Mod Files
         uses: actions/upload-artifact@v4
         with:
