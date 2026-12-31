@@ -8,93 +8,100 @@
 
 #define targetLibName "libil2cpp.so"
 
-unsigned long findLibrary(const char *library) {
-    char buffer[1024] = {0};
-    FILE *fp = fopen("/proc/self/maps", "rt");
+unsigned long getRawBase(const char *lib) {
+    char line[1024];
+    FILE *fp = fopen("/proc/self/maps", "r");
     if (!fp) return 0;
-    unsigned long address = 0;
-    while (fgets(buffer, sizeof(buffer), fp)) {
-        if (strstr(buffer, library)) {
-            address = strtoul(buffer, NULL, 16);
+    unsigned long base = 0;
+    while (fgets(line, sizeof(line), fp)) {
+        if (strstr(line, lib)) {
+            base = strtoul(line, NULL, 16);
             break;
         }
     }
     fclose(fp);
-    return address;
+    return base;
 }
 
-void writeMem(unsigned long addr, const void *data, size_t size) {
-    if (!addr) return;
+bool patchMem(unsigned long addr, const void *data, size_t len) {
+    if (!addr) return false;
     long page = sysconf(_SC_PAGESIZE);
-    unsigned long start = addr & ~(page - 1);
-    size_t len = ((addr + size) - start + page - 1) & ~(page - 1);
-    if (mprotect((void *)start, len, PROT_READ | PROT_WRITE | PROT_EXEC) == 0) {
-        memcpy((void *)addr, data, size);
-        __builtin___clear_cache((char *)addr, (char *)(addr + size));
+    unsigned long pageStart = addr & ~(page - 1);
+    size_t totalLen = ((addr + len) - pageStart + page - 1) & ~(page - 1);
+    if (mprotect((void *)pageStart, totalLen, PROT_READ | PROT_WRITE | PROT_EXEC) == 0) {
+        memcpy((void *)addr, data, len);
+        __builtin___clear_cache((char *)addr, (char *)(addr + len));
+        return true;
     }
+    return false;
 }
 
-struct PatchItem {
+struct CheatPatch {
     unsigned long addr = 0;
     unsigned char orig[8] = {0};
-    unsigned char patch[8] = {0};
-    size_t len = 0;
-    bool ok = false;
+    unsigned char mod[8] = {0};
+    size_t size = 0;
+    bool ready = false;
 
-    void setup(unsigned long a, const void *b, size_t s) {
-        addr = a; len = s;
+    void init(unsigned long a, const void *b, size_t s) {
+        addr = a; size = s;
         if (addr) {
-            memcpy(orig, (void *)addr, len);
-            memcpy(patch, b, len);
-            ok = true;
+            memcpy(orig, (void *)addr, size);
+            memcpy(mod, b, size);
+            ready = true;
         }
     }
-    void on() { if (ok) writeMem(addr, patch, len); }
-    void off() { if (ok) writeMem(addr, orig, len); }
+    bool enable() { return ready ? patchMem(addr, mod, size) : false; }
+    bool disable() { return ready ? patchMem(addr, orig, size) : false; }
 };
 
-unsigned long base = 0;
+unsigned long rawBase = 0;
 void (*CoinsFunc)(void *) = nullptr;
-PatchItem g1, g2, g3, g4, g5, g6, c1, c2, c3, s1;
+
+CheatPatch god1, god2, god3, god4, god5, god6;
+CheatPatch creak1, creak2, creak3;
+CheatPatch fps1;
 
 void *hack_thread(void *) {
     do {
         sleep(1);
-        base = findLibrary(targetLibName);
-    } while (!base);
+        rawBase = getRawBase(targetLibName);
+    } while (!rawBase);
 
     sleep(2);
     const char *ret = "\xC0\x03\x5F\xD6";
 
-    g1.setup(base + 0x98DA98, ret, 4);
-    g2.setup(base + 0x98DAF4, ret, 4);
-    g3.setup(base + 0x98DBD4, ret, 4);
-    g4.setup(base + 0x98DC2C, ret, 4);
-    g5.setup(base + 0x93249C, ret, 4);
-    g6.setup(base + 0x96650C, ret, 4);
+    god1.init(rawBase + 0x98DA98, ret, 4);
+    god2.init(rawBase + 0x98DAF4, ret, 4);
+    god3.init(rawBase + 0x98DBD4, ret, 4);
+    god4.init(rawBase + 0x98DC2C, ret, 4);
+    god5.init(rawBase + 0x93249C, ret, 4);
+    god6.init(rawBase + 0x96650C, ret, 4);
 
-    c1.setup(base + 0x9A581C, ret, 4);
-    c2.setup(base + 0x9A561C, ret, 4);
-    c3.setup(base + 0x915EF0, ret, 4);
+    creak1.init(rawBase + 0x9A581C, ret, 4);
+    creak2.init(rawBase + 0x9A561C, ret, 4);
+    creak3.init(rawBase + 0x915EF0, ret, 4);
 
-    s1.setup(base + 0xF7EA8C, ret, 4);
+    fps1.init(rawBase + 0xF7EA8C, ret, 4);
 
-    CoinsFunc = (void (*)(void *))(base + 0x946F04);
+    CoinsFunc = (void (*)(void *))(rawBase + 0x946F04);
     return NULL;
 }
 
 extern "C" {
-JNIEXPORT void JNICALL
+JNIEXPORT jboolean JNICALL
 Java_com_fundik_MenuView_toggleFeature(JNIEnv *env, jclass clazz, jint id, jboolean enable) {
+    bool ok = false;
     if (id == 0) {
-        if (enable) { g1.on(); g2.on(); g3.on(); g4.on(); g5.on(); g6.on(); }
-        else { g1.off(); g2.off(); g3.off(); g4.off(); g5.off(); g6.off(); }
+        if (enable) { ok = god1.enable(); god2.enable(); god3.enable(); god4.enable(); god5.enable(); god6.enable(); }
+        else { ok = god1.disable(); god2.disable(); god3.disable(); god4.disable(); god5.disable(); god6.disable(); }
     } else if (id == 1) {
-        if (enable) { c1.on(); c2.on(); c3.on(); }
-        else { c1.off(); c2.off(); c3.off(); }
+        if (enable) { ok = creak1.enable(); creak2.enable(); creak3.enable(); }
+        else { ok = creak1.disable(); creak2.disable(); creak3.disable(); }
     } else if (id == 2) {
-        if (enable) s1.on(); else s1.off();
+        ok = enable ? fps1.enable() : fps1.disable();
     }
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 JNIEXPORT void JNICALL
