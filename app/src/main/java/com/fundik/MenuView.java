@@ -12,13 +12,12 @@ import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
 public class MenuView {
     static { try { System.loadLibrary("wolve"); } catch (Throwable ignored) {} }
-    public static native void toggleFeature(int id, boolean enable);
+    public static native boolean toggleFeature(int id, boolean enable);
     public static native void actionButton(int actionId);
 
     public static void attach(final Activity act) {
@@ -49,10 +48,10 @@ public class MenuView {
                 panel.setVisibility(View.GONE);
                 GradientDrawable pBg = new GradientDrawable();
                 pBg.setCornerRadius(18 * dp);
-                pBg.setColor(Color.parseColor("#EB181624"));
+                pBg.setColor(Color.parseColor("#F0181624"));
                 pBg.setStroke((int)(1.5f*dp), Color.parseColor("#B388FF"));
                 panel.setBackground(pBg);
-                FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams((int)(275*dp), (int)(225*dp));
+                FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams((int)(290*dp), (int)(225*dp));
                 pLp.gravity = Gravity.CENTER;
                 panel.setLayoutParams(pLp);
 
@@ -89,14 +88,13 @@ public class MenuView {
                 scroll.addView(list);
                 panel.addView(scroll);
 
-                addToggle(act, list, "Бессмертие (God Mode)", 0, dp);
-                addToggle(act, list, "Тихие шаги (Без скрипа)", 1, dp);
-                addToggle(act, list, "Boost FPS (Без теней)", 2, dp);
+                addPillToggle(act, list, "Бессмертие (God Mode)", 0, dp);
+                addPillToggle(act, list, "Тихие шаги (Без скрипа)", 1, dp);
+                addPillToggle(act, list, "Boost FPS (Без теней)", 2, dp);
                 addBtn(act, list, "+ Монеты (Нажми 5-10 раз)", "#5E35B1", dp, v -> {
                     actionButton(2);
                     Toast.makeText(act, "+ Монеты!", Toast.LENGTH_SHORT).show();
                 });
-                addBtn(act, list, "Перезагрузить экран", "#AD1457", dp, v -> act.recreate());
 
                 fmBtn.setOnTouchListener(new View.OnTouchListener() {
                     float dX, dY, sX, sY;
@@ -113,10 +111,10 @@ public class MenuView {
         });
     }
 
-    private static void addToggle(Context ctx, LinearLayout p, String txt, int id, float dp) {
+    private static void addPillToggle(Context ctx, LinearLayout p, String txt, int id, float dp) {
         LinearLayout row = new LinearLayout(ctx);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding((int)(10*dp), (int)(5*dp), (int)(8*dp), (int)(5*dp));
+        row.setPadding((int)(10*dp), (int)(7*dp), (int)(8*dp), (int)(7*dp));
         GradientDrawable rBg = new GradientDrawable();
         rBg.setCornerRadius(10 * dp);
         rBg.setColor(Color.parseColor("#18FFFFFF"));
@@ -127,11 +125,37 @@ public class MenuView {
 
         TextView tv = new TextView(ctx);
         tv.setText(txt); tv.setTextColor(Color.parseColor("#F3E5F5")); tv.setTextSize(12.5f);
+        tv.setSingleLine(true);
         tv.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
-        Switch sw = new Switch(ctx);
-        sw.setScaleX(0.85f); sw.setScaleY(0.85f);
-        sw.setOnCheckedChangeListener((b, on) -> { try { toggleFeature(id, on); } catch (Throwable ignored) {} });
-        row.addView(tv); row.addView(sw); p.addView(row);
+
+        final TextView badge = new TextView(ctx);
+        badge.setText("ВЫКЛ");
+        badge.setTextColor(Color.WHITE);
+        badge.setTextSize(10.5f);
+        badge.setTypeface(Typeface.DEFAULT_BOLD);
+        badge.setGravity(Gravity.CENTER);
+        badge.setPadding((int)(10*dp), (int)(3*dp), (int)(10*dp), (int)(3*dp));
+        final GradientDrawable bBg = new GradientDrawable();
+        bBg.setCornerRadius(8 * dp);
+        bBg.setColor(Color.parseColor("#424242"));
+        badge.setBackground(bBg);
+
+        final boolean[] state = {false};
+        row.setOnClickListener(v -> {
+            state[0] = !state[0];
+            boolean applied = false;
+            try { applied = toggleFeature(id, state[0]); } catch (Throwable ignored) {}
+            if (state[0]) {
+                badge.setText("ВКЛ");
+                bBg.setColor(Color.parseColor("#8E24AA"));
+                if (!applied) Toast.makeText(ctx, "Нет доступа к памяти (SELinux)", Toast.LENGTH_SHORT).show();
+            } else {
+                badge.setText("ВЫКЛ");
+                bBg.setColor(Color.parseColor("#424242"));
+            }
+        });
+
+        row.addView(tv); row.addView(badge); p.addView(row);
     }
 
     private static void addBtn(Context ctx, LinearLayout p, String txt, String col, float dp, View.OnClickListener l) {
@@ -141,7 +165,7 @@ public class MenuView {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(10 * dp); bg.setColor(Color.parseColor(col));
         b.setBackground(bg);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, (int)(32*dp));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, (int)(34*dp));
         lp.topMargin = (int)(4*dp); b.setLayoutParams(lp);
         b.setOnClickListener(l); p.addView(b);
     }
