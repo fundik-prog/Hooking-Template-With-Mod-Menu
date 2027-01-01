@@ -151,7 +151,6 @@ public class MenuView {
         });
         row.addView(tv); row.addView(badge); p.addView(row);
     }
-
     private static void addBtn(Context ctx, LinearLayout p, String txt, String col, float dp, View.OnClickListener l) {
         Button b = new Button(ctx); b.setText(txt); b.setTextColor(Color.WHITE); b.setTextSize(12f);
         b.setAllCaps(false); b.setSingleLine(true); b.setPadding(0, 0, 0, 0);
