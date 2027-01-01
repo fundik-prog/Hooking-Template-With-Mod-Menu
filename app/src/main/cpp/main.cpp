@@ -1,7 +1,6 @@
 #include <jni.h>
 #include <unistd.h>
 #include <pthread.h>
-#include <sys/mman.h>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -23,44 +22,15 @@ unsigned long getRawBase(const char *lib) {
     return base;
 }
 
-bool patchMem(unsigned long addr, const void *data, size_t len) {
-    if (!addr) return false;
-    long page = sysconf(_SC_PAGESIZE);
-    unsigned long pageStart = addr & ~(page - 1);
-    size_t totalLen = ((addr + len) - pageStart + page - 1) & ~(page - 1);
-    if (mprotect((void *)pageStart, totalLen, PROT_READ | PROT_WRITE | PROT_EXEC) == 0) {
-        memcpy((void *)addr, data, len);
-        __builtin___clear_cache((char *)addr, (char *)(addr + len));
-        return true;
-    }
-    return false;
-}
-
-struct CheatPatch {
-    unsigned long addr = 0;
-    unsigned char orig[8] = {0};
-    unsigned char mod[8] = {0};
-    size_t size = 0;
-    bool ready = false;
-
-    void init(unsigned long a, const void *b, size_t s) {
-        addr = a; size = s;
-        if (addr) {
-            memcpy(orig, (void *)addr, size);
-            memcpy(mod, b, size);
-            ready = true;
-        }
-    }
-    bool enable() { return ready ? patchMem(addr, mod, size) : false; }
-    bool disable() { return ready ? patchMem(addr, orig, size) : false; }
-};
-
 unsigned long rawBase = 0;
-void (*CoinsFunc)(void *) = nullptr;
+bool godModeActive = false;
 
-CheatPatch god1, god2, god3, god4, god5, god6;
-CheatPatch creak1, creak2, creak3;
-CheatPatch fps1;
+void (*MainMenuFunc)(void *) = nullptr;
+void (*CoinsFunc)(void *) = nullptr;
+void (*EscapeCarFunc)(void *) = nullptr;
+void (*EscapeCellarFunc)(void *) = nullptr;
+void (*EscapeRoboFunc)(void *) = nullptr;
+void (*DisableCaughtFunc)(void *) = nullptr;
 
 void *hack_thread(void *) {
     do {
@@ -69,44 +39,37 @@ void *hack_thread(void *) {
     } while (!rawBase);
 
     sleep(2);
-    const char *ret = "\xC0\x03\x5F\xD6";
-
-    god1.init(rawBase + 0x98DA98, ret, 4);
-    god2.init(rawBase + 0x98DAF4, ret, 4);
-    god3.init(rawBase + 0x98DBD4, ret, 4);
-    god4.init(rawBase + 0x98DC2C, ret, 4);
-    god5.init(rawBase + 0x93249C, ret, 4);
-    god6.init(rawBase + 0x96650C, ret, 4);
-
-    creak1.init(rawBase + 0x9A581C, ret, 4);
-    creak2.init(rawBase + 0x9A561C, ret, 4);
-    creak3.init(rawBase + 0x915EF0, ret, 4);
-
-    fps1.init(rawBase + 0xF7EA8C, ret, 4);
-
+    MainMenuFunc = (void (*)(void *))(rawBase + 0x980848);
     CoinsFunc = (void (*)(void *))(rawBase + 0x946F04);
+    EscapeCarFunc = (void (*)(void *))(rawBase + 0x9474B8);
+    EscapeCellarFunc = (void (*)(void *))(rawBase + 0x94865C);
+    EscapeRoboFunc = (void (*)(void *))(rawBase + 0x9493D8);
+    DisableCaughtFunc = (void (*)(void *))(rawBase + 0x916504);
+
+    while (true) {
+        if (godModeActive && DisableCaughtFunc) DisableCaughtFunc(nullptr);
+        usleep(300000);
+    }
     return NULL;
 }
 
 extern "C" {
 JNIEXPORT jboolean JNICALL
 Java_com_fundik_MenuView_toggleFeature(JNIEnv *env, jclass clazz, jint id, jboolean enable) {
-    bool ok = false;
     if (id == 0) {
-        if (enable) { ok = god1.enable(); god2.enable(); god3.enable(); god4.enable(); god5.enable(); god6.enable(); }
-        else { ok = god1.disable(); god2.disable(); god3.disable(); god4.disable(); god5.disable(); god6.disable(); }
-    } else if (id == 1) {
-        if (enable) { ok = creak1.enable(); creak2.enable(); creak3.enable(); }
-        else { ok = creak1.disable(); creak2.disable(); creak3.disable(); }
-    } else if (id == 2) {
-        ok = enable ? fps1.enable() : fps1.disable();
+        godModeActive = enable;
+        if (enable && DisableCaughtFunc) DisableCaughtFunc(nullptr);
     }
-    return ok ? JNI_TRUE : JNI_FALSE;
+    return JNI_TRUE;
 }
 
 JNIEXPORT void JNICALL
 Java_com_fundik_MenuView_actionButton(JNIEnv *env, jclass clazz, jint actionId) {
-    if (actionId == 2 && CoinsFunc) CoinsFunc(nullptr);
+    if (actionId == 1 && MainMenuFunc) MainMenuFunc(nullptr);
+    else if (actionId == 2 && CoinsFunc) CoinsFunc(nullptr);
+    else if (actionId == 3 && EscapeCarFunc) EscapeCarFunc(nullptr);
+    else if (actionId == 4 && EscapeCellarFunc) EscapeCellarFunc(nullptr);
+    else if (actionId == 5 && EscapeRoboFunc) EscapeRoboFunc(nullptr);
 }
 }
 
