@@ -19,6 +19,8 @@ public class MenuView {
     static { try { System.loadLibrary("wolve"); } catch (Throwable ignored) {} }
     public static native boolean toggleFeature(int id, boolean enable);
     public static native void actionButton(int actionId);
+    public static native void giveItemByIndex(int index);
+    private static int itemCursor = 0;
 
     public static void attach(final Activity act) {
         act.runOnUiThread(() -> {
@@ -47,7 +49,7 @@ public class MenuView {
                 pBg.setCornerRadius(18 * dp); pBg.setColor(Color.parseColor("#F2151320"));
                 pBg.setStroke((int)(1.5f*dp), Color.parseColor("#CE93D8"));
                 panel.setBackground(pBg);
-                FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams((int)(305*dp), (int)(240*dp));
+                FrameLayout.LayoutParams pLp = new FrameLayout.LayoutParams((int)(320*dp), (int)(250*dp));
                 pLp.gravity = Gravity.CENTER; panel.setLayoutParams(pLp);
 
                 LinearLayout header = new LinearLayout(act);
@@ -67,36 +69,53 @@ public class MenuView {
                 closeX.setLayoutParams(new LinearLayout.LayoutParams((int)(24*dp), (int)(24*dp)));
                 closeX.setOnClickListener(v -> { panel.setVisibility(View.GONE); fmBtn.setVisibility(View.VISIBLE); });
                 header.addView(closeX); panel.addView(header);
-                final LinearLayout tabPlayer = new LinearLayout(act); tabPlayer.setOrientation(LinearLayout.VERTICAL);
-                final LinearLayout tabEscapes = new LinearLayout(act); tabEscapes.setOrientation(LinearLayout.VERTICAL); tabEscapes.setVisibility(View.GONE);
-                final LinearLayout tabMisc = new LinearLayout(act); tabMisc.setOrientation(LinearLayout.VERTICAL); tabMisc.setVisibility(View.GONE);
 
-                LinearLayout tabsBar = new LinearLayout(act); tabsBar.setPadding(0, 0, 0, (int)(8*dp));
-                final TextView t1 = makeTab(act, "Игрок", true, dp);
-                final TextView t2 = makeTab(act, "Побеги", false, dp);
-                final TextView t3 = makeTab(act, "Разное", false, dp);
-                tabsBar.addView(t1); tabsBar.addView(t2); tabsBar.addView(t3);
-                panel.addView(tabsBar);
+                final LinearLayout t1Box = new LinearLayout(act); t1Box.setOrientation(LinearLayout.VERTICAL);
+                final LinearLayout t2Box = new LinearLayout(act); t2Box.setOrientation(LinearLayout.VERTICAL); t2Box.setVisibility(View.GONE);
+                final LinearLayout t3Box = new LinearLayout(act); t3Box.setOrientation(LinearLayout.VERTICAL); t3Box.setVisibility(View.GONE);
+                final LinearLayout t4Box = new LinearLayout(act); t4Box.setOrientation(LinearLayout.VERTICAL); t4Box.setVisibility(View.GONE);
 
-                View.OnClickListener tabClick = v -> {
-                    styleTab(t1, v == t1, dp); styleTab(t2, v == t2, dp); styleTab(t3, v == t3, dp);
-                    tabPlayer.setVisibility(v == t1 ? View.VISIBLE : View.GONE);
-                    tabEscapes.setVisibility(v == t2 ? View.VISIBLE : View.GONE);
-                    tabMisc.setVisibility(v == t3 ? View.VISIBLE : View.GONE);
+                LinearLayout tabs = new LinearLayout(act); tabs.setPadding(0, 0, 0, (int)(8*dp));
+                final TextView b1 = makeTab(act, "Игрок", true, dp);
+                final TextView b2 = makeTab(act, "Предметы", false, dp);
+                final TextView b3 = makeTab(act, "Побеги", false, dp);
+                final TextView b4 = makeTab(act, "Разное", false, dp);
+                tabs.addView(b1); tabs.addView(b2); tabs.addView(b3); tabs.addView(b4);
+                panel.addView(tabs);
+
+                View.OnClickListener tc = v -> {
+                    styleTab(b1, v == b1, dp); styleTab(b2, v == b2, dp); styleTab(b3, v == b3, dp); styleTab(b4, v == b4, dp);
+                    t1Box.setVisibility(v == b1 ? View.VISIBLE : View.GONE);
+                    t2Box.setVisibility(v == b2 ? View.VISIBLE : View.GONE);
+                    t3Box.setVisibility(v == b3 ? View.VISIBLE : View.GONE);
+                    t4Box.setVisibility(v == b4 ? View.VISIBLE : View.GONE);
                 };
-                t1.setOnClickListener(tabClick); t2.setOnClickListener(tabClick); t3.setOnClickListener(tabClick);
+                b1.setOnClickListener(tc); b2.setOnClickListener(tc); b3.setOnClickListener(tc); b4.setOnClickListener(tc);
 
-                ScrollView scroll = new ScrollView(act); scroll.setLayoutParams(new LinearLayout.LayoutParams(-1, -1));
-                LinearLayout container = new LinearLayout(act); container.setOrientation(LinearLayout.VERTICAL);
-                container.addView(tabPlayer); container.addView(tabEscapes); container.addView(tabMisc);
-                scroll.addView(container); panel.addView(scroll);
+                ScrollView sc = new ScrollView(act); sc.setLayoutParams(new LinearLayout.LayoutParams(-1, -1));
+                LinearLayout box = new LinearLayout(act); box.setOrientation(LinearLayout.VERTICAL);
+                box.addView(t1Box); box.addView(t2Box); box.addView(t3Box); box.addView(t4Box);
+                sc.addView(box); panel.addView(sc);
 
-                addPillToggle(act, tabPlayer, "Бессмертие (DisableCaught)", 0, dp);
-                addBtn(act, tabPlayer, "В главное меню (Рестарт)", "#AD1457", dp, v -> actionButton(1));
-                addBtn(act, tabEscapes, "Побег: Труба / Канализация", "#00838F", dp, v -> { actionButton(4); Toast.makeText(act, "Побег через трубу!", Toast.LENGTH_SHORT).show(); });
-                addBtn(act, tabEscapes, "Побег: Машина (Гараж)", "#2E7D32", dp, v -> { actionButton(3); Toast.makeText(act, "Побег на машине!", Toast.LENGTH_SHORT).show(); });
-                addBtn(act, tabEscapes, "Побег: Робот (Лифт)", "#4527A0", dp, v -> { actionButton(5); Toast.makeText(act, "Побег на роботе!", Toast.LENGTH_SHORT).show(); });
-                addBtn(act, tabMisc, "+ Монеты (Нажми 5-10 раз)", "#6A1B9A", dp, v -> { actionButton(2); Toast.makeText(act, "+ Монеты!", Toast.LENGTH_SHORT).show(); });
+                addToggle(act, t1Box, "Отключить Бабку (Бессмертие)", 0, dp);
+                addBtn(act, t1Box, "В главное меню (Рестарт)", "#AD1457", dp, v -> actionButton(1));
+
+                addBtn(act, t2Box, "Выдать следующий предмет (+1)", "#6A1B9A", dp, v -> {
+                    giveItemByIndex(itemCursor++);
+                    Toast.makeText(act, "Предмет #" + itemCursor + " в руках!", Toast.LENGTH_SHORT).show();
+                });
+                addBtn(act, t2Box, "Сбросить список предметов на #1", "#37474F", dp, v -> {
+                    itemCursor = 0;
+                    Toast.makeText(act, "Список сброшен", Toast.LENGTH_SHORT).show();
+                });
+
+                addBtn(act, t3Box, "Побег: Труба / Канализация", "#00838F", dp, v -> actionButton(4));
+                addBtn(act, t3Box, "Побег: Главная дверь", "#1565C0", dp, v -> actionButton(6));
+                addBtn(act, t3Box, "Побег: Машина (Гараж)", "#2E7D32", dp, v -> actionButton(3));
+                addBtn(act, t3Box, "Побег: Робот (Лифт)", "#4527A0", dp, v -> actionButton(5));
+
+                addBtn(act, t4Box, "+ Монеты (Нажми 5-10 раз)", "#7B1FA2", dp, v -> { actionButton(2); Toast.makeText(act, "+ Монеты!", Toast.LENGTH_SHORT).show(); });
+                addBtn(act, t4Box, "Скрыть меню в иконку FM", "#455A64", dp, v -> { panel.setVisibility(View.GONE); fmBtn.setVisibility(View.VISIBLE); });
 
                 fmBtn.setOnTouchListener(new View.OnTouchListener() {
                     float dX, dY, sX, sY;
@@ -112,51 +131,53 @@ public class MenuView {
         });
     }
 
-    private static TextView makeTab(Context ctx, String txt, boolean active, float dp) {
-        TextView t = new TextView(ctx); t.setText(txt); t.setTextSize(11.5f); t.setTypeface(Typeface.DEFAULT_BOLD);
+    private static TextView makeTab(Context ctx, String txt, boolean act, float dp) {
+        TextView t = new TextView(ctx); t.setText(txt); t.setTextSize(11f); t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setGravity(Gravity.CENTER); t.setSingleLine(true); t.setPadding(0, (int)(5*dp), 0, (int)(5*dp));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-        lp.leftMargin = (int)(3*dp); lp.rightMargin = (int)(3*dp); t.setLayoutParams(lp);
-        styleTab(t, active, dp); return t;
+        lp.leftMargin = (int)(2*dp); lp.rightMargin = (int)(2*dp); t.setLayoutParams(lp);
+        styleTab(t, act, dp); return t;
     }
 
-    private static void styleTab(TextView t, boolean active, float dp) {
+    private static void styleTab(TextView t, boolean act, float dp) {
         GradientDrawable bg = new GradientDrawable(); bg.setCornerRadius(8 * dp);
-        bg.setColor(Color.parseColor(active ? "#7B1FA2" : "#1FFFFFFF"));
-        t.setBackground(bg); t.setTextColor(active ? Color.WHITE : Color.parseColor("#CE93D8"));
+        bg.setColor(Color.parseColor(act ? "#7B1FA2" : "#1FFFFFFF"));
+        t.setBackground(bg); t.setTextColor(act ? Color.WHITE : Color.parseColor("#CE93D8"));
     }
 
-    private static void addPillToggle(Context ctx, LinearLayout p, String txt, int id, float dp) {
-        LinearLayout row = new LinearLayout(ctx); row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding((int)(10*dp), (int)(7*dp), (int)(8*dp), (int)(7*dp));
+    private static void addToggle(Context ctx, LinearLayout p, String txt, int id, float dp) {
+        LinearLayout r = new LinearLayout(ctx); r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding((int)(10*dp), (int)(7*dp), (int)(8*dp), (int)(7*dp));
         GradientDrawable rBg = new GradientDrawable(); rBg.setCornerRadius(10 * dp); rBg.setColor(Color.parseColor("#18FFFFFF"));
-        row.setBackground(rBg);
-        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(-1, -2); rLp.bottomMargin = (int)(6 * dp); row.setLayoutParams(rLp);
+        r.setBackground(rBg);
+        LinearLayout.LayoutParams rLp = new LinearLayout.LayoutParams(-1, -2); rLp.bottomMargin = (int)(6 * dp); r.setLayoutParams(rLp);
 
         TextView tv = new TextView(ctx); tv.setText(txt); tv.setTextColor(Color.parseColor("#F3E5F5"));
         tv.setTextSize(12f); tv.setSingleLine(true); tv.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1f));
 
-        final TextView badge = new TextView(ctx); badge.setText("ВЫКЛ"); badge.setTextColor(Color.WHITE);
-        badge.setTextSize(10f); badge.setTypeface(Typeface.DEFAULT_BOLD); badge.setGravity(Gravity.CENTER);
-        badge.setPadding((int)(9*dp), (int)(3*dp), (int)(9*dp), (int)(3*dp));
+        final TextView b = new TextView(ctx); b.setText("ВЫКЛ"); b.setTextColor(Color.WHITE);
+        b.setTextSize(10f); b.setTypeface(Typeface.DEFAULT_BOLD); b.setGravity(Gravity.CENTER);
+        b.setPadding((int)(9*dp), (int)(3*dp), (int)(9*dp), (int)(3*dp));
         final GradientDrawable bBg = new GradientDrawable(); bBg.setCornerRadius(8 * dp); bBg.setColor(Color.parseColor("#424242"));
-        badge.setBackground(bBg);
+        b.setBackground(bBg);
 
-        final boolean[] state = {false};
-        row.setOnClickListener(v -> {
-            state[0] = !state[0];
-            try { toggleFeature(id, state[0]); } catch (Throwable ignored) {}
-            badge.setText(state[0] ? "ВКЛ" : "ВЫКЛ");
-            bBg.setColor(Color.parseColor(state[0] ? "#9C27B0" : "#424242"));
+        final boolean[] st = {false};
+        r.setOnClickListener(v -> {
+            st[0] = !st[0];
+            try { toggleFeature(id, st[0]); } catch (Throwable ignored) {}
+            b.setText(st[0] ? "ВКЛ" : "ВЫКЛ");
+            bBg.setColor(Color.parseColor(st[0] ? "#9C27B0" : "#424242"));
         });
-        row.addView(tv); row.addView(badge); p.addView(row);
+        r.addView(tv); r.addView(b); p.addView(r);
     }
+
     private static void addBtn(Context ctx, LinearLayout p, String txt, String col, float dp, View.OnClickListener l) {
         Button b = new Button(ctx); b.setText(txt); b.setTextColor(Color.WHITE); b.setTextSize(12f);
         b.setAllCaps(false); b.setSingleLine(true); b.setPadding(0, 0, 0, 0);
         GradientDrawable bg = new GradientDrawable(); bg.setCornerRadius(10 * dp); bg.setColor(Color.parseColor(col));
         b.setBackground(bg);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, (int)(34*dp)); lp.bottomMargin = (int)(6*dp);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, (int)(33*dp)); lp.bottomMargin = (int)(5*dp);
         b.setLayoutParams(lp); b.setOnClickListener(l); p.addView(b);
     }
 }
+
